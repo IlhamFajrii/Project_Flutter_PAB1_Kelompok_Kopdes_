@@ -188,21 +188,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               mainAxisAlignment: MainAxisAlignment.spaceAround,
                               children: [
                                 _buildStatColumn(
-                                  '$savedCount',
+                                  savedCount,
                                   context.loc.text('stats_saved'),
                                   isDark,
                                 ),
                                 Container(
                                     width: 1, height: 30, color: borderColor),
                                 _buildStatColumn(
-                                  '03',
+                                  3,
                                   context.loc.text('stats_compared'),
                                   isDark,
                                 ),
                                 Container(
                                     width: 1, height: 30, color: borderColor),
                                 _buildStatColumn(
-                                  '${CarCatalog.totalCars}'.padLeft(2, '0'),
+                                  CarCatalog.totalCars,
                                   context.loc.text('stats_viewed'),
                                   isDark,
                                 ),
@@ -539,17 +539,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _buildStatColumn(String count, String label, bool isDark) {
+  Widget _buildStatColumn(int count, String label, bool isDark) {
+    final style = TextStyle(
+      fontFamily: AppTheme.serifFont,
+      fontSize: 26,
+      fontWeight: FontWeight.w600,
+      color: isDark ? AppTheme.gold : AppTheme.obsidian,
+    );
     return Column(
       children: [
-        Text(
-          count,
-          style: TextStyle(
-            fontFamily: AppTheme.serifFont,
-            fontSize: 26,
-            fontWeight: FontWeight.w600,
-            color: isDark ? AppTheme.gold : AppTheme.obsidian,
-          ),
+        // Count-up saat muncul; berikutnya angka bergulir saat berubah.
+        TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0, end: 1),
+          duration: const Duration(milliseconds: 1200),
+          curve: Curves.easeOutQuart,
+          builder: (context, t, _) => t < 1 && Motion.enabled(context)
+              ? Text('${(count * t).round()}'.padLeft(2, '0'), style: style)
+              : RollingNumber(value: count, style: style, pad: 2),
         ),
         const SizedBox(height: 4),
         Text(

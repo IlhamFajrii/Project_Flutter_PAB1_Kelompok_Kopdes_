@@ -75,7 +75,7 @@ class CompareScreen extends StatelessWidget {
                 : Column(
                     children: [
                       // Banner bar
-                      Container(
+                      Reveal(child: Container(
                         padding: const EdgeInsets.symmetric(
                             horizontal: 20, vertical: 12),
                         decoration: BoxDecoration(
@@ -131,7 +131,7 @@ class CompareScreen extends StatelessWidget {
                               ),
                           ],
                         ),
-                      ),
+                      )),
 
                       // Scrollable Table
                       Expanded(
@@ -140,6 +140,7 @@ class CompareScreen extends StatelessWidget {
                           child: SingleChildScrollView(
                             scrollDirection: Axis.horizontal,
                             child: Reveal(
+                              index: 1,
                               child: _buildComparisonTable(context, cars, isDark),
                             ),
                           ),

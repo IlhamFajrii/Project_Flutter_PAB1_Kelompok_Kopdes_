@@ -8,6 +8,7 @@ import '../../app/theme.dart';
 import '../../shared/widgets/car_card.dart';
 import '../../shared/widgets/dot_grid_background.dart';
 import '../../shared/widgets/empty_state_view.dart';
+import '../../shared/widgets/motion.dart';
 import '../../shared/transitions/page_transitions.dart';
 import '../car_detail/car_detail_screen.dart';
 
@@ -52,14 +53,14 @@ class FavoritesScreen extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
+                        Reveal(child: Text(
                           context.loc.text('your_private_selection').toUpperCase(),
                           style: AppTheme.eyebrow(
                             color: isDark ? AppTheme.gold : AppTheme.burgundy,
                           ),
-                        ),
+                        )),
                         const SizedBox(height: 6),
-                        Text(
+                        Reveal(index: 1, blur: true, child: Text(
                           context.loc.text('saved_automobiles'),
                           style: TextStyle(
                             fontFamily: AppTheme.serifFont,
@@ -67,9 +68,9 @@ class FavoritesScreen extends StatelessWidget {
                             fontWeight: FontWeight.w500,
                             color: isDark ? AppTheme.cream : AppTheme.obsidian,
                           ),
-                        ),
+                        )),
                         const SizedBox(height: 8),
-                        Text(
+                        Reveal(index: 2, child: Text(
                           context.loc.text('saved_automobiles_desc'),
                           style: TextStyle(
                             fontFamily: AppTheme.serifFont,
@@ -77,7 +78,7 @@ class FavoritesScreen extends StatelessWidget {
                             height: 1.4,
                             color: AppTheme.taupe,
                           ),
-                        ),
+                        )),
                       ],
                     ),
                   ),
@@ -107,8 +108,8 @@ class FavoritesScreen extends StatelessWidget {
                       ),
                       child: Row(
                         children: [
-                          Text(
-                            '${favoriteCars.length}',
+                          RollingNumber(
+                            value: favoriteCars.length,
                             style: TextStyle(
                               fontFamily: AppTheme.serifFont,
                               fontSize: 16,
@@ -156,6 +157,8 @@ class FavoritesScreen extends StatelessWidget {
                         (context, index) {
                           final car = favoriteCars[index];
                           return CarCard(
+                            key: ValueKey(car.id),
+                            revealIndex: index < 4 ? index : 0,
                             car: car,
                             storageService: storageService,
                             compareService: compareService,

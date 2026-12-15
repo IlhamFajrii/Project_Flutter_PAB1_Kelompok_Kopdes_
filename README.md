@@ -23,6 +23,7 @@ Classic Archive (sebelumnya *Classic Car Catalog*) dibuat dengan Flutter dan Dar
 ## Daftar isi
 
 - [Fitur](#fitur)
+- [Animasi dan interaksi](#animasi-dan-interaksi)
 - [Tech stack](#tech-stack)
 - [Memulai](#memulai)
 - [Struktur proyek](#struktur-proyek)
@@ -54,6 +55,27 @@ Classic Archive (sebelumnya *Classic Car Catalog*) dibuat dengan Flutter dan Dar
 **Favorit.** ID mobil favorit disimpan di perangkat, dan statusnya sama di Beranda, Pencarian, Detail, dan tab Favorit.
 
 **Profil dan pengaturan.** Profil kolektor bersifat lokal: nama wajib diisi, email opsional tetapi formatnya divalidasi. Bahasa bisa dipilih antara Indonesia dan English. Tema bisa dipilih antara Classic Cream (terang) dan Vintage Dark (gelap).
+
+## Animasi dan interaksi
+
+Setiap layar punya animasi yang hidup, dengan gerakan yang melambat panjang lalu berhenti lembut dan pantulan kecil pada umpan balik sentuhan. Kurva dan durasinya diambil dari satu tempat, `lib/shared/widgets/motion.dart` (kelas `Motion`), jadi gerakan di semua layar konsisten.
+
+| Bagian | Animasi |
+|---|---|
+| Layar pembuka | Siluet mobil meluncur masuk, lampu depan menyala, lalu wordmark muncul dari blur ke tajam. Peralihan ke aplikasi memakai efek zoom: layar pembuka membesar dan memudar, aplikasi muncul dari skala 94%. |
+| Perpindahan halaman | Halaman baru meluncur dari kanan. Halaman di bawahnya bergeser sedikit, mengecil ke 96%, dan meredup. |
+| Kartu ke detail | Foto mobil berpindah dari kartu ke header detail dengan `Hero`. |
+| Navigasi bawah | Isi tab berganti dengan geser dan zoom halus. Ikon yang dipilih memantul, dan angka badge berganti dengan efek pop. |
+| Beranda | Foto utama membesar pelan secara berulang (efek Ken Burns) dan bergerak lebih lambat dari scroll (parallax). Judul besar muncul bertahap dari blur ke fokus, dan angka statistik menghitung naik. |
+| Kartu mobil | Foto bergerak parallax saat scroll. Kartu mengecil saat ditekan dan memantul saat dilepas. Menambah favorit memunculkan cincin kecil dan getar halus. Kartu muncul ulang bertahap saat filter berganti. |
+| Detail | Header membesar dan sedikit blur saat ditarik ke bawah. Pergantian thumbnail memakai crossfade. Setiap bagian baru muncul saat masuk layar, dan sel spesifikasi menyusul satu per satu. |
+| Pencarian dan favorit | Jumlah hasil bergulir naik atau turun saat berubah. Tombol region berganti warna secara halus. |
+| Galeri | Foto bergeser dengan efek kedalaman saat di-swipe. Panel atas dan bawah meluncur keluar saat mode layar penuh. |
+| Empty state dan profil | Elemen muncul bertahap, cincin emas di empty state berdenyut pelan, dan angka di profil menghitung naik. |
+
+**Performa.** Animasi hanya mengubah transform dan opacity, tidak mengubah ukuran widget, sehingga tidak ada layout ulang di setiap frame. Foto yang bergerak (parallax dan efek Ken Burns) disimpan di layer sendiri dengan `RepaintBoundary`. Saat scroll, layer itu cukup digeser tanpa menggambar ulang fotonya. Struktur widget tetap sama sebelum dan sesudah animasi, jadi subtree tidak dibangun ulang dan isi form tidak hilang. Blur dipakai hanya pada judul besar dan layar pembuka. Untuk menilai kelancaran, jalankan aplikasi dengan `flutter run --profile`, karena mode debug selalu lebih lambat.
+
+**Aksesibilitas.** Jika pengaturan sistem untuk mengurangi atau menghapus animasi aktif, animasi transisi dan animasi masuk dimatikan dan konten langsung tampil. Animasi latar yang berulang (kilau logo, efek Ken Burns, cincin di empty state) juga dimatikan saat widget test berjalan, supaya `pumpAndSettle` bisa selesai.
 
 ## Tech stack
 
@@ -110,13 +132,13 @@ lib/
 │   ├── compare/compare_screen.dart  # Tabel perbandingan
 │   └── profile/profile_screen.dart  # Profil, tema, bahasa
 └── shared/
-    ├── transitions/page_transitions.dart
+    ├── transitions/page_transitions.dart  # Transisi halaman berlapis
     └── widgets/
         ├── car_card.dart
         ├── car_image_view.dart      # Gambar lokal + placeholder adaptif
         ├── dot_grid_background.dart # Tekstur latar dot grid
         ├── empty_state_view.dart
-        ├── motion.dart
+        ├── motion.dart              # Token gerak (Motion) & widget animasi
         ├── nullable_value_text.dart # Teks aman untuk nilai null
         └── wordmark.dart
 
@@ -359,7 +381,7 @@ flutter test
 | `local_storage_service_test.dart` | Favorit, validasi profil, tema, bahasa |
 | `flow_and_accessibility_test.dart` | `NullableValueText`, navigasi detail, galeri, tabel compare |
 | `back_navigation_test.dart` | Navigasi kembali dan state form yang belum disimpan |
-| `splash_test.dart` | Layar pembuka |
+| `splash_test.dart` | Layar pembuka dan peralihannya ke aplikasi |
 | `widget_test.dart` | Smoke test inisialisasi dan tab |
 
 Status platform:

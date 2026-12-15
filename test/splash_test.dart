@@ -15,8 +15,11 @@ void main() {
     for (var i = 0; i < 60 && find.text('HOME').evaluate().isEmpty; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    // Awal transisi: aplikasi masih di luar layar sebelah kanan.
-    expect(tester.getTopLeft(find.text('HOME')).dx, greaterThan(400));
+    // Awal transisi (zoom-through): aplikasi masih hampir transparan.
+    final fade = tester.widget<FadeTransition>(find
+        .ancestor(of: find.text('HOME'), matching: find.byType(FadeTransition))
+        .first);
+    expect(fade.opacity.value, lessThan(0.5));
     await tester.pumpAndSettle();
 
     expect(find.text('HOME'), findsOneWidget);

@@ -4,6 +4,7 @@ import '../../services/compare_service.dart';
 import '../../services/local_storage_service.dart';
 import '../../app/localization.dart';
 import '../../app/theme.dart';
+import '../../shared/widgets/car_card.dart';
 import '../../shared/widgets/car_image_view.dart';
 import '../../shared/transitions/page_transitions.dart';
 import '../../shared/widgets/dot_grid_background.dart';
@@ -52,6 +53,7 @@ class _CarDetailScreenState extends State<CarDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    _rowIndex = 0;
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final car = widget.car;
@@ -102,17 +104,22 @@ class _CarDetailScreenState extends State<CarDetailScreen> {
                   actions: [
                     // Favorite Action
                     IconButton(
-                      icon: PopSwitcher(
-                        child: Icon(
-                          isFav ? Icons.favorite : Icons.favorite_border,
-                          key: ValueKey(isFav),
-                          color: isFav ? AppTheme.burgundy : null,
+                      icon: LikeBurst(
+                        active: isFav,
+                        color: AppTheme.burgundy,
+                        child: PopSwitcher(
+                          child: Icon(
+                            isFav ? Icons.favorite : Icons.favorite_border,
+                            key: ValueKey(isFav),
+                            color: isFav ? AppTheme.burgundy : null,
+                          ),
                         ),
                       ),
                       tooltip: isFav
                           ? context.loc.text('remove_from_favorites')
                           : context.loc.text('add_to_favorites'),
                       onPressed: () {
+                        Motion.haptic();
                         widget.storageService.toggleFavorite(car.id);
                       },
                     ),
@@ -125,17 +132,44 @@ class _CarDetailScreenState extends State<CarDetailScreen> {
                       onPressed: () => _openGallery(context, _selectedImageIndex),
                     ),
                   ],
+                  // Tarik ke bawah: gambar membesar + blur halus (stretch iOS).
                   flexibleSpace: FlexibleSpaceBar(
+                    stretchModes: const [
+                      StretchMode.zoomBackground,
+                      StretchMode.blurBackground,
+                    ],
                     background: GestureDetector(
                       onTap: () => _openGallery(context, _selectedImageIndex),
                       child: Stack(
                         fit: StackFit.expand,
                         children: [
-                          CarImageView(
-                            imagePath: currentImagePath,
-                            cacheWidth: 1080,
-                            fit: BoxFit.cover,
-                            semanticLabel: '${car.brand} ${car.name}',
+                          // Hero dari gambar kartu; ganti thumbnail = crossfade
+                          // + zoom-out lembut.
+                          Hero(
+                            tag: CarCard.heroTag(car.id),
+                            child: AnimatedSwitcher(
+                              duration: Motion.slow,
+                              switchInCurve: Motion.ease,
+                              switchOutCurve: Curves.easeIn,
+                              layoutBuilder: (current, previous) => Stack(
+                                fit: StackFit.expand,
+                                children: [...previous, ?current],
+                              ),
+                              transitionBuilder: (child, a) => FadeTransition(
+                                opacity: a,
+                                child: ScaleTransition(
+                                  scale: Tween(begin: 1.06, end: 1.0).animate(a),
+                                  child: child,
+                                ),
+                              ),
+                              child: CarImageView(
+                                key: ValueKey(currentImagePath),
+                                imagePath: currentImagePath,
+                                cacheWidth: 1080,
+                                fit: BoxFit.cover,
+                                semanticLabel: '${car.brand} ${car.name}',
+                              ),
+                            ),
                           ),
 
                           // Dark gradient overlay at bottom
@@ -169,7 +203,10 @@ class _CarDetailScreenState extends State<CarDetailScreen> {
                                 color: Colors.black.withAlpha(160),
                                 borderRadius: BorderRadius.circular(2),
                               ),
-                              child: Text(
+                              child: AnimatedSwitcher(
+                                duration: Motion.quick,
+                                child: Text(
+                                key: ValueKey(_selectedImageIndex),
                                 '${(_selectedImageIndex + 1).toString().padLeft(2, '0')} / ${totalImages.toString().padLeft(2, '0')}',
                                 style: const TextStyle(
                                   fontSize: 11,
@@ -177,6 +214,7 @@ class _CarDetailScreenState extends State<CarDetailScreen> {
                                   letterSpacing: 1.5,
                                   color: Colors.white,
                                 ),
+                              ),
                               ),
                             ),
                           ),
@@ -246,13 +284,20 @@ class _CarDetailScreenState extends State<CarDetailScreen> {
                                 ? labels[idx]
                                 : 'View ${idx + 1}';
 
-                            return GestureDetector(
+                            return Reveal(
+                              index: idx,
+                              distance: 12,
+                              child: Pressable(
+                              scale: 0.93,
+                              child: GestureDetector(
                               onTap: () {
                                 setState(() {
                                   _selectedImageIndex = idx;
                                 });
                               },
-                              child: Container(
+                              child: AnimatedContainer(
+                                duration: Motion.standard,
+                                curve: Motion.ease,
                                 width: 82,
                                 height: 68,
                                 margin: const EdgeInsets.only(right: 8),
@@ -276,7 +321,9 @@ class _CarDetailScreenState extends State<CarDetailScreen> {
                                         width: double.infinity,
                                       ),
                                     ),
-                                    Container(
+                                    AnimatedContainer(
+                                      duration: Motion.standard,
+                                      curve: Motion.ease,
                                       width: double.infinity,
                                       padding: const EdgeInsets.symmetric(
                                           vertical: 3),
@@ -303,7 +350,7 @@ class _CarDetailScreenState extends State<CarDetailScreen> {
                                   ],
                                 ),
                               ),
-                            );
+                            )));
                           }),
                         ),
                       ),
@@ -318,47 +365,47 @@ class _CarDetailScreenState extends State<CarDetailScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         // Title Header (Brand, Year, Model Name)
-                        Reveal(child: _buildTitleHeader(context, isDark, isFav)),
+                        ScrollReveal(child: _buildTitleHeader(context, isDark, isFav)),
 
                         const SizedBox(height: 24),
 
                         // Figma Price Panel (Obsidian luxury card)
-                        Reveal(index: 1, child: _buildPricePanel(context, isDark, isFav, isCompared)),
+                        ScrollReveal(child: _buildPricePanel(context, isDark, isFav, isCompared)),
 
                         const SizedBox(height: 28),
 
                         // Heritage Section
-                        Reveal(index: 2, child: _buildHeritageSection(context, isDark)),
+                        ScrollReveal(child: _buildHeritageSection(context, isDark)),
 
                         const SizedBox(height: 28),
 
                         // Specifications Grid
-                        Reveal(index: 3, child: _buildSpecificationsSection(context, isDark)),
+                        ScrollReveal(child: _buildSpecificationsSection(context, isDark)),
 
                         const SizedBox(height: 28),
 
                         // Identity Section
-                        Reveal(index: 4, child: _buildIdentitySection(context, isDark)),
+                        ScrollReveal(child: _buildIdentitySection(context, isDark)),
 
                         const SizedBox(height: 28),
 
                         // Condition & Originality Section
-                        Reveal(index: 5, child: _buildConditionSection(context, isDark)),
+                        ScrollReveal(child: _buildConditionSection(context, isDark)),
 
                         const SizedBox(height: 28),
 
                         // Reference Price & Auction Section
-                        Reveal(index: 6, child: _buildPriceReferenceSection(context, isDark)),
+                        ScrollReveal(child: _buildPriceReferenceSection(context, isDark)),
 
                         const SizedBox(height: 28),
 
                         // Dimensions & Weight
-                        Reveal(index: 6, child: _buildDimensionsSection(context, isDark)),
+                        ScrollReveal(child: _buildDimensionsSection(context, isDark)),
 
                         const SizedBox(height: 28),
 
                         // Sources & Licenses
-                        Reveal(index: 6, child: _buildSourcesSection(context, isDark)),
+                        ScrollReveal(child: _buildSourcesSection(context, isDark)),
                       ],
                     ),
                   ),
@@ -538,10 +585,7 @@ class _CarDetailScreenState extends State<CarDetailScreen> {
 
           const SizedBox(height: 16),
           // Gold rule line
-          Container(
-            height: 1,
-            color: const Color(0x40C4A46A),
-          ),
+          const GrowLine(color: Color(0x60C4A46A)),
           const SizedBox(height: 16),
 
           // DL List
@@ -563,7 +607,7 @@ class _CarDetailScreenState extends State<CarDetailScreen> {
           const SizedBox(height: 20),
 
           // Primary Gold Save Button
-          ElevatedButton(
+          Pressable(child: ElevatedButton(
             style: ElevatedButton.styleFrom(
               backgroundColor: AppTheme.gold,
               foregroundColor: AppTheme.obsidian,
@@ -573,36 +617,48 @@ class _CarDetailScreenState extends State<CarDetailScreen> {
               ),
             ),
             onPressed: () {
+              Motion.haptic();
               widget.storageService.toggleFavorite(car.id);
             },
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(
-                  isFav ? Icons.favorite : Icons.favorite_border,
-                  size: 16,
-                  color: AppTheme.obsidian,
+                LikeBurst(
+                  active: isFav,
+                  color: AppTheme.burgundy,
+                  child: PopSwitcher(
+                    child: Icon(
+                      isFav ? Icons.favorite : Icons.favorite_border,
+                      key: ValueKey(isFav),
+                      size: 16,
+                      color: AppTheme.obsidian,
+                    ),
+                  ),
                 ),
                 const SizedBox(width: 8),
-                Text(
-                  (isFav
-                          ? context.loc.text('saved_to_collection')
-                          : context.loc.text('add_to_favorites'))
-                      .toUpperCase(),
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1.5,
+                AnimatedSwitcher(
+                  duration: Motion.quick,
+                  child: Text(
+                    (isFav
+                            ? context.loc.text('saved_to_collection')
+                            : context.loc.text('add_to_favorites'))
+                        .toUpperCase(),
+                    key: ValueKey(isFav),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1.5,
+                    ),
                   ),
                 ),
               ],
             ),
-          ),
+          )),
 
           const SizedBox(height: 10),
 
           // Outlined Compare Button
-          OutlinedButton(
+          Pressable(child: OutlinedButton(
             style: OutlinedButton.styleFrom(
               foregroundColor: Colors.white,
               side: const BorderSide(color: Colors.white38, width: 1),
@@ -612,6 +668,7 @@ class _CarDetailScreenState extends State<CarDetailScreen> {
               ),
             ),
             onPressed: () {
+              Motion.haptic();
               if (isCompared) {
                 widget.compareService.removeCar(car.id);
               } else {
@@ -629,12 +686,15 @@ class _CarDetailScreenState extends State<CarDetailScreen> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(
-                  isCompared
-                      ? Icons.check_circle_outline
-                      : Icons.compare_arrows,
-                  size: 16,
-                  color: Colors.white,
+                PopSwitcher(
+                  child: Icon(
+                    isCompared
+                        ? Icons.check_circle_outline
+                        : Icons.compare_arrows,
+                    key: ValueKey(isCompared),
+                    size: 16,
+                    color: Colors.white,
+                  ),
                 ),
                 const SizedBox(width: 8),
                 Text(
@@ -650,7 +710,7 @@ class _CarDetailScreenState extends State<CarDetailScreen> {
                 ),
               ],
             ),
-          ),
+          )),
         ],
       ),
     );
@@ -795,7 +855,7 @@ class _CarDetailScreenState extends State<CarDetailScreen> {
               final label = specs[idx][0]!;
               final val = specs[idx][1];
 
-              return Container(
+              return RevealItem(index: idx + 2, child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 decoration: BoxDecoration(
                   color: isDark ? const Color(0xFF2B2423) : AppTheme.paper,
@@ -833,7 +893,7 @@ class _CarDetailScreenState extends State<CarDetailScreen> {
                     ),
                   ],
                 ),
-              );
+              ));
             },
           ),
         ],
@@ -1086,8 +1146,10 @@ class _CarDetailScreenState extends State<CarDetailScreen> {
     );
   }
 
+  int _rowIndex = 0;
+
   Widget _buildDetailRow(String label, dynamic value, bool isDark) {
-    return Padding(
+    return RevealItem(index: (_rowIndex++ % 4) + 1, child: Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1114,6 +1176,6 @@ class _CarDetailScreenState extends State<CarDetailScreen> {
           ),
         ],
       ),
-    );
+    ));
   }
 }

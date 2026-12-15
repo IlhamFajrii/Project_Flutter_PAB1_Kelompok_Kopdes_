@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 import '../../app/theme.dart';
 import '../../shared/widgets/dot_grid_background.dart';
@@ -20,19 +22,24 @@ class _SplashGateState extends State<SplashGate> {
 
   @override
   Widget build(BuildContext context) {
-    // Dorong kanan -> kiri: splash keluar ke kiri, aplikasi masuk dari kanan.
-    // Animasi child keluar berjalan mundur (1 -> 0), jadi tween splash dibalik.
+    // "Zoom-through" ala Apple: splash membesar & memudar seolah kamera
+    // menembus logo, aplikasi muncul dari 94% ke 100%.
+    // Animasi child keluar berjalan mundur (1 -> 0).
     return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 550),
-      switchInCurve: _premium,
-      switchOutCurve: _premium,
-      transitionBuilder: (child, animation) => SlideTransition(
-        position: Tween(
-          begin: Offset(child.key == const ValueKey('splash') ? -1 : 1, 0),
-          end: Offset.zero,
-        ).animate(animation),
-        child: child,
-      ),
+      duration: const Duration(milliseconds: 750),
+      switchInCurve: const Cubic(0.22, 1, 0.36, 1),
+      switchOutCurve: Curves.easeInCubic,
+      transitionBuilder: (child, animation) {
+        final isSplash = child.key == const ValueKey('splash');
+        return FadeTransition(
+          opacity: animation,
+          child: ScaleTransition(
+            scale: Tween<double>(begin: isSplash ? 1.18 : 0.94, end: 1)
+                .animate(animation),
+            child: child,
+          ),
+        );
+      },
       child: _done
           ? KeyedSubtree(key: const ValueKey('home'), child: widget.child)
           : SplashScreen(
@@ -183,7 +190,16 @@ class _SplashScreenState extends State<SplashScreen>
                       opacity: _title.value,
                       child: Transform.translate(
                         offset: Offset(0, 14 * (1 - _title.value)),
-                        child: const ClassiqueWordmark(),
+                        child: Transform.scale(
+                          scale: 0.92 + 0.08 * _title.value,
+                          child: ImageFiltered(
+                            imageFilter: ImageFilter.blur(
+                              sigmaX: 6 * (1 - _title.value),
+                              sigmaY: 6 * (1 - _title.value),
+                            ),
+                            child: const ClassiqueWordmark(),
+                          ),
+                        ),
                       ),
                     ),
                   ],

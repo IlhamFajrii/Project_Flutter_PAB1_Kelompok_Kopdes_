@@ -13,13 +13,20 @@ class CarCard extends StatelessWidget {
   final LocalStorageService storageService;
   final CompareService compareService;
 
+  /// Urutan muncul (stagger) untuk kartu yang tampil di layar pertama.
+  final int revealIndex;
+
   const CarCard({
     super.key,
     required this.car,
     required this.onTap,
     required this.storageService,
     required this.compareService,
+    this.revealIndex = 0,
   });
+
+  /// Tag Hero bersama antara gambar kartu dan header detail.
+  static Object heroTag(String carId) => 'car-image-$carId';
 
   @override
   Widget build(BuildContext context) {
@@ -34,6 +41,7 @@ class CarCard extends StatelessWidget {
     final metaColor = isDark ? AppTheme.goldLight : AppTheme.burgundy;
 
     return Reveal(
+      index: revealIndex,
       child: Pressable(
       child: RepaintBoundary(
       child: Container(
@@ -63,11 +71,17 @@ class CarCard extends StatelessWidget {
                   children: [
                     AspectRatio(
                       aspectRatio: 1.5,
-                      child: CarImageView(
-                        imagePath: car.mainImagePath,
-                        cacheWidth: 800,
-                        fit: BoxFit.cover,
-                        semanticLabel: '${car.brand} ${car.name}',
+                      child: Hero(
+                        tag: heroTag(car.id),
+                        child: Parallax(
+                          factor: 0.08,
+                          child: CarImageView(
+                            imagePath: car.mainImagePath,
+                            cacheWidth: 800,
+                            fit: BoxFit.cover,
+                            semanticLabel: '${car.brand} ${car.name}',
+                          ),
+                        ),
                       ),
                     ),
 
@@ -121,7 +135,12 @@ class CarCard extends StatelessWidget {
                       width: 48,
                       height: 48,
                       alignment: Alignment.center,
-                      child: Container(
+                      child: LikeBurst(
+                        active: isFav,
+                        color: AppTheme.goldLight,
+                        child: AnimatedContainer(
+                        duration: Motion.standard,
+                        curve: Motion.ease,
                         width: 38,
                         height: 38,
                         decoration: BoxDecoration(
@@ -151,10 +170,12 @@ class CarCard extends StatelessWidget {
                                 ? context.loc.text('remove_from_favorites')
                                 : context.loc.text('add_to_favorites'),
                             onPressed: () {
+                              Motion.haptic();
                               storageService.toggleFavorite(car.id);
                             },
                           ),
                         ),
+                      ),
                       ),
                     ),
                   ),
@@ -274,6 +295,7 @@ class CarCard extends StatelessWidget {
                         InkWell(
                           borderRadius: BorderRadius.circular(2),
                           onTap: () {
+                            Motion.haptic();
                             if (isCompared) {
                               compareService.removeCar(car.id);
                             } else {
@@ -296,14 +318,17 @@ class CarCard extends StatelessWidget {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(
-                                  isCompared
-                                      ? Icons.check_box_outlined
-                                      : Icons.compare_arrows_rounded,
-                                  size: 15,
-                                  color: isCompared
-                                      ? (isDark ? AppTheme.gold : AppTheme.burgundy)
-                                      : AppTheme.taupe,
+                                PopSwitcher(
+                                  child: Icon(
+                                    isCompared
+                                        ? Icons.check_box_outlined
+                                        : Icons.compare_arrows_rounded,
+                                    key: ValueKey(isCompared),
+                                    size: 15,
+                                    color: isCompared
+                                        ? (isDark ? AppTheme.gold : AppTheme.burgundy)
+                                        : AppTheme.taupe,
+                                  ),
                                 ),
                                 const SizedBox(width: 5),
                                 Text(

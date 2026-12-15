@@ -7,6 +7,7 @@ import '../features/home/home_screen.dart';
 import '../features/profile/profile_screen.dart';
 import '../features/search/search_screen.dart';
 import '../features/splash/splash_screen.dart';
+import '../shared/widgets/motion.dart';
 import 'localization.dart';
 import 'theme.dart';
 
@@ -92,7 +93,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
       child: Scaffold(
         body: _TabTransitionView(
           currentIndex: _currentIndex,
-          duration: const Duration(milliseconds: 210),
+          duration: const Duration(milliseconds: 380),
           children: [
             HomeScreen(
               storageService: widget.storageService,
@@ -131,7 +132,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
               ),
               child: NavigationBar(
                 selectedIndex: _currentIndex,
-                animationDuration: const Duration(milliseconds: 210),
+                animationDuration: const Duration(milliseconds: 360),
                 onDestinationSelected: _onTabSelected,
                 destinations: [
                   NavigationDestination(
@@ -159,7 +160,9 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
                   NavigationDestination(
                     icon: favCount > 0
                         ? Badge(
-                            label: Text('$favCount'),
+                            label: PopSwitcher(
+                              child: Text('$favCount', key: ValueKey(favCount)),
+                            ),
                             backgroundColor: AppTheme.burgundy,
                             child: _AnimatedNavIcon(
                               icon: const Icon(Icons.favorite_border_rounded),
@@ -172,7 +175,9 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
                           ),
                     selectedIcon: favCount > 0
                         ? Badge(
-                            label: Text('$favCount'),
+                            label: PopSwitcher(
+                              child: Text('$favCount', key: ValueKey(favCount)),
+                            ),
                             backgroundColor: AppTheme.burgundy,
                             child: _AnimatedNavIcon(
                               icon: const Icon(Icons.favorite_rounded),
@@ -245,7 +250,7 @@ class _TabTransitionViewState extends State<_TabTransitionView>
     );
     _curvedAnimation = CurvedAnimation(
       parent: _controller,
-      curve: Curves.easeOutCubic,
+      curve: Motion.ease,
     );
   }
 
@@ -294,6 +299,7 @@ class _TabTransitionViewState extends State<_TabTransitionView>
             final bool tickerEnabled;
             final Offset translation;
             final double opacity;
+            var scale = 1.0;
 
             if (isCurrent && hasCompleted) {
               offstage = false;
@@ -303,14 +309,18 @@ class _TabTransitionViewState extends State<_TabTransitionView>
             } else if (isTransitioning) {
               offstage = false;
               tickerEnabled = true;
+              // Tab baru: masuk dari samping + membesar dari 98%.
+              // Tab lama: bergeser ke arah berlawanan + memudar cepat.
               if (isCurrent) {
                 translation =
-                    Offset(_slideDirection * 0.03 * (1.0 - progress), 0.0);
+                    Offset(_slideDirection * 0.06 * (1.0 - progress), 0.0);
                 opacity = progress.clamp(0.0, 1.0);
+                scale = 0.98 + 0.02 * progress;
               } else {
                 translation =
-                    Offset(-_slideDirection * 0.03 * progress, 0.0);
-                opacity = (1.0 - progress).clamp(0.0, 1.0);
+                    Offset(-_slideDirection * 0.04 * progress, 0.0);
+                opacity = (1.0 - progress * 1.6).clamp(0.0, 1.0);
+                scale = 1.0 - 0.015 * progress;
               }
             } else {
               offstage = true;
@@ -323,13 +333,20 @@ class _TabTransitionViewState extends State<_TabTransitionView>
               offstage: offstage,
               child: TickerMode(
                 enabled: tickerEnabled,
-                child: FractionalTranslation(
-                  translation: translation,
-                  child: Opacity(
-                    opacity: opacity,
-                    child: KeyedSubtree(
-                      key: _keys[index],
-                      child: widget.children[index],
+                // Hanya tab yang tampil yang ikut animasi Hero.
+                child: HeroMode(
+                  enabled: isCurrent,
+                  child: FractionalTranslation(
+                    translation: translation,
+                    child: Transform.scale(
+                      scale: scale,
+                      child: Opacity(
+                        opacity: opacity,
+                        child: KeyedSubtree(
+                          key: _keys[index],
+                          child: widget.children[index],
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -342,8 +359,8 @@ class _TabTransitionViewState extends State<_TabTransitionView>
   }
 }
 
-/// Subtle scale animation (0.94 -> 1.0) for NavigationBar icons.
-class _AnimatedNavIcon extends StatelessWidget {
+/// Ikon NavigationBar: memantul (spring) + sedikit melompat saat dipilih.
+class _AnimatedNavIcon extends StatefulWidget {
   final Widget icon;
   final bool isSelected;
 
@@ -353,13 +370,51 @@ class _AnimatedNavIcon extends StatelessWidget {
   });
 
   @override
+  State<_AnimatedNavIcon> createState() => _AnimatedNavIconState();
+}
+
+class _AnimatedNavIconState extends State<_AnimatedNavIcon>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 520),
+    value: 1,
+  );
+
+  @override
+  void didUpdateWidget(_AnimatedNavIcon old) {
+    super.didUpdateWidget(old);
+    if (!old.isSelected && widget.isSelected && Motion.enabled(context)) {
+      _c.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return AnimatedScale(
-      scale: isSelected ? 1.0 : 0.94,
-      duration: const Duration(milliseconds: 210),
-      curve: Curves.easeOutCubic,
-      child: icon,
+    return AnimatedBuilder(
+      animation: _c,
+      child: widget.icon,
+      builder: (_, child) {
+        final t = _c.value;
+        // Pop: 0.82 -> 1.0 dengan overshoot; lompat 3px lalu kembali.
+        final pop = 0.82 + 0.18 * Motion.spring.transform(t);
+        final hop = -3 * (1 - (2 * t - 1) * (2 * t - 1)).clamp(0.0, 1.0);
+        return Transform.translate(
+          offset: Offset(0, hop),
+          child: AnimatedScale(
+            scale: widget.isSelected ? pop : 0.94,
+            duration: const Duration(milliseconds: 240),
+            curve: Motion.ease,
+            child: child,
+          ),
+        );
+      },
     );
   }
 }
-

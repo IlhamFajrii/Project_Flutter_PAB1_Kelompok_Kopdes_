@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../shared/widgets/motion.dart';
 
 import '../../models/car.dart';
 import '../../app/localization.dart';
@@ -67,7 +68,31 @@ class _GalleryScreenState extends State<GalleryScreen> {
                 itemBuilder: (context, index) {
                   final imgPath = images.isNotEmpty ? images[index] : null;
 
-                  return Center(
+                  // Kedalaman saat menggeser: foto bergerak berlawanan
+                  // (parallax), mengecil & meredup saat menjauhi tengah.
+                  return AnimatedBuilder(
+                    animation: _pageController,
+                    builder: (context, child) {
+                      var delta = 0.0;
+                      if (Motion.enabled(context) &&
+                          _pageController.hasClients &&
+                          _pageController.position.haveDimensions) {
+                        delta = ((_pageController.page ?? 0) - index)
+                            .clamp(-1.0, 1.0);
+                      }
+                      final w = MediaQuery.sizeOf(context).width;
+                      return Opacity(
+                        opacity: 1 - 0.5 * delta.abs(),
+                        child: Transform.translate(
+                          offset: Offset(delta * w * 0.35, 0),
+                          child: Transform.scale(
+                            scale: 1 - 0.1 * delta.abs(),
+                            child: child,
+                          ),
+                        ),
+                      );
+                    },
+                    child: Center(
                     child: InteractiveViewer(
                       minScale: 1.0,
                       maxScale: 3.5,
@@ -79,18 +104,21 @@ class _GalleryScreenState extends State<GalleryScreen> {
                         semanticLabel: '${widget.car.name} foto ${index + 1}',
                       ),
                     ),
+                  ),
                   );
                 },
               ),
             ),
 
             // Top Bar Overlay (hidden in full-screen)
-            if (!_isFullscreen)
-              Positioned(
+            Positioned(
                 top: 0,
                 left: 0,
                 right: 0,
-                child: Container(
+                child: _OverlaySwitch(
+                  visible: !_isFullscreen,
+                  fromTop: true,
+                  child: Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 20,
                     vertical: 12,
@@ -164,16 +192,18 @@ class _GalleryScreenState extends State<GalleryScreen> {
                       ),
                     ],
                   ),
-                ),
+                )),
               ),
 
             // Bottom Caption & Thumbnail Bar
-            if (!_isFullscreen)
-              Positioned(
+            Positioned(
                 bottom: 0,
                 left: 0,
                 right: 0,
-                child: Container(
+                child: _OverlaySwitch(
+                  visible: !_isFullscreen,
+                  fromTop: false,
+                  child: Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 20,
                     vertical: 16,
@@ -203,13 +233,28 @@ class _GalleryScreenState extends State<GalleryScreen> {
                             ),
                           ),
                           const SizedBox(width: 8),
-                          Text(
-                            currentLabel,
-                            style: const TextStyle(
-                              fontFamily: AppTheme.serifFont,
-                              fontSize: 22,
-                              fontWeight: FontWeight.w500,
-                              color: Colors.white,
+                          AnimatedSwitcher(
+                            duration: Motion.standard,
+                            switchInCurve: Motion.ease,
+                            transitionBuilder: (c, a) => FadeTransition(
+                              opacity: a,
+                              child: SlideTransition(
+                                position: Tween(
+                                  begin: const Offset(0, 0.4),
+                                  end: Offset.zero,
+                                ).animate(a),
+                                child: c,
+                              ),
+                            ),
+                            child: Text(
+                              currentLabel,
+                              key: ValueKey(currentLabel),
+                              style: const TextStyle(
+                                fontFamily: AppTheme.serifFont,
+                                fontSize: 22,
+                                fontWeight: FontWeight.w500,
+                                color: Colors.white,
+                              ),
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -240,12 +285,13 @@ class _GalleryScreenState extends State<GalleryScreen> {
                                 onTap: () {
                                   _pageController.animateToPage(
                                     index,
-                                    duration: const Duration(milliseconds: 250),
-                                    curve: Curves.easeInOut,
+                                    duration: Motion.standard,
+                                    curve: Motion.ease,
                                   );
                                 },
                                 child: AnimatedContainer(
-                                  duration: const Duration(milliseconds: 200),
+                                  duration: Motion.standard,
+                                  curve: Motion.ease,
                                   width: 72,
                                   decoration: BoxDecoration(
                                     border: Border(
@@ -258,11 +304,16 @@ class _GalleryScreenState extends State<GalleryScreen> {
                                     ),
                                   ),
                                   child: AnimatedOpacity(
-                                    duration: const Duration(milliseconds: 200),
+                                    duration: Motion.standard,
                                     opacity: isSelected ? 1.0 : 0.55,
-                                    child: CarImageView(
-                                      imagePath: images[index],
-                                      fit: BoxFit.cover,
+                                    child: AnimatedScale(
+                                      duration: Motion.standard,
+                                      curve: Motion.spring,
+                                      scale: isSelected ? 1.0 : 0.9,
+                                      child: CarImageView(
+                                        imagePath: images[index],
+                                        fit: BoxFit.cover,
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -272,11 +323,48 @@ class _GalleryScreenState extends State<GalleryScreen> {
                         ),
                     ],
                   ),
-                ),
+                )),
               ),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Overlay galeri yang meluncur keluar/masuk dari tepi saat mode layar penuh
+/// di-toggle, alih-alih hilang mendadak.
+class _OverlaySwitch extends StatelessWidget {
+  final bool visible;
+  final bool fromTop;
+  final Widget child;
+
+  const _OverlaySwitch({
+    required this.visible,
+    required this.fromTop,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedSwitcher(
+      duration: Motion.standard,
+      reverseDuration: const Duration(milliseconds: 240),
+      switchInCurve: Motion.ease,
+      switchOutCurve: Motion.exit,
+      transitionBuilder: (c, a) => FadeTransition(
+        opacity: a,
+        child: SlideTransition(
+          position: Tween(
+            begin: Offset(0, fromTop ? -0.35 : 0.35),
+            end: Offset.zero,
+          ).animate(a),
+          child: c,
+        ),
+      ),
+      child: visible
+          ? KeyedSubtree(key: const ValueKey('on'), child: child)
+          : const SizedBox.shrink(key: ValueKey('off')),
     );
   }
 }

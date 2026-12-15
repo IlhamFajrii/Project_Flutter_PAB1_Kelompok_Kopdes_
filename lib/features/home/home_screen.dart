@@ -32,6 +32,16 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   String? _selectedBrandFilter;
   bool _precached = false;
+  // Naik tiap filter merek berubah agar kartu memutar ulang animasi masuk.
+  int _revealGen = 0;
+
+  void _setBrand(String? brand) {
+    if (brand == _selectedBrandFilter) return;
+    setState(() {
+      _selectedBrandFilter = brand;
+      _revealGen++;
+    });
+  }
 
   @override
   void didChangeDependencies() {
@@ -126,11 +136,14 @@ class _HomeScreenState extends State<HomeScreen> {
                             );
                           },
                         ),
-                        if (widget.compareService.count > 0)
-                          Positioned(
+                        Positioned(
                             top: 8,
                             right: 8,
-                            child: Container(
+                            child: AnimatedScale(
+                              scale: widget.compareService.count > 0 ? 1 : 0,
+                              duration: Motion.standard,
+                              curve: Motion.spring,
+                              child: Container(
                               padding: const EdgeInsets.all(4),
                               decoration: const BoxDecoration(
                                 color: AppTheme.burgundy,
@@ -140,15 +153,19 @@ class _HomeScreenState extends State<HomeScreen> {
                                 minWidth: 16,
                                 minHeight: 16,
                               ),
-                              child: Text(
-                                '${widget.compareService.count}',
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.bold,
+                              child: PopSwitcher(
+                                child: Text(
+                                  '${widget.compareService.count}',
+                                  key: ValueKey(widget.compareService.count),
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
                               ),
+                            ),
                             ),
                           ),
                       ],
@@ -161,22 +178,22 @@ class _HomeScreenState extends State<HomeScreen> {
 
                 // Hero Section (Full width, dark obsidian backdrop)
                 SliverToBoxAdapter(
-                  child: Reveal(child: _buildHeroSection(context, featuredCar)),
+                  child: _buildHeroSection(context, featuredCar),
                 ),
 
                 // Editorial Intro Section ("C" drop cap, quote, stats)
                 SliverToBoxAdapter(
-                  child: Reveal(index: 1, child: _buildEditorialIntro(context, isDark)),
+                  child: ScrollReveal(child: _buildEditorialIntro(context, isDark)),
                 ),
 
                 // Grand Touring Featured Section
                 SliverToBoxAdapter(
-                  child: Reveal(index: 2, child: _buildGrandTouringSection(context, isDark)),
+                  child: ScrollReveal(child: _buildGrandTouringSection(context, isDark)),
                 ),
 
                 // Section Heading: Recently Acquired
                 SliverToBoxAdapter(
-                  child: Padding(
+                  child: ScrollReveal(child: Padding(
                     padding: const EdgeInsets.fromLTRB(20, 24, 20, 12),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -246,7 +263,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ],
                     ),
-                  ),
+                  )),
                 ),
 
                 // Brand Filter Chips
@@ -261,11 +278,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           child: FilterChip(
                             label: Text(context.loc.text('all_brands')),
                             selected: _selectedBrandFilter == null,
-                            onSelected: (_) {
-                              setState(() {
-                                _selectedBrandFilter = null;
-                              });
-                            },
+                            onSelected: (_) => _setBrand(null),
                           ),
                         ),
                         ...allBrands.map((b) {
@@ -274,11 +287,8 @@ class _HomeScreenState extends State<HomeScreen> {
                             child: FilterChip(
                               label: Text(b),
                               selected: _selectedBrandFilter == b,
-                              onSelected: (selected) {
-                                setState(() {
-                                  _selectedBrandFilter = selected ? b : null;
-                                });
-                              },
+                              onSelected: (selected) =>
+                                  _setBrand(selected ? b : null),
                             ),
                           );
                         }),
@@ -302,6 +312,8 @@ class _HomeScreenState extends State<HomeScreen> {
                           listenable: Listenable.merge(
                               [widget.storageService, widget.compareService]),
                           builder: (context, _) => CarCard(
+                            key: ValueKey('$_revealGen-${car.id}'),
+                            revealIndex: _revealGen == 0 ? 0 : index.clamp(0, 3),
                             car: car,
                             storageService: widget.storageService,
                             compareService: widget.compareService,
@@ -339,11 +351,17 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Stack(
         children: [
           // Background Car Image
+          // Ambient: Ken Burns sangat pelan + parallax saat di-scroll.
           Positioned.fill(
-            child: CarImageView(
-              imagePath: featuredCar.mainImagePath,
-              fit: BoxFit.cover,
-              semanticLabel: featuredCar.name,
+            child: Parallax(
+              factor: 0.22,
+              child: KenBurns(
+                child: CarImageView(
+                  imagePath: featuredCar.mainImagePath,
+                  fit: BoxFit.cover,
+                  semanticLabel: featuredCar.name,
+                ),
+              ),
             ),
           ),
 
@@ -372,7 +390,7 @@ class _HomeScreenState extends State<HomeScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // Issue / Curator Badge
-                Row(
+                Reveal(distance: 12, child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
@@ -400,12 +418,12 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                   ],
-                ),
+                )),
 
                 const SizedBox(height: 28),
 
                 // Gold Eyebrow
-                Text(
+                Reveal(index: 1, distance: 12, child: Text(
                   '${featuredCar.productionYear} · ${featuredCar.brand} ${featuredCar.name}'
                       .toUpperCase(),
                   style: const TextStyle(
@@ -414,12 +432,12 @@ class _HomeScreenState extends State<HomeScreen> {
                     letterSpacing: 2.2,
                     color: AppTheme.gold,
                   ),
-                ),
+                )),
 
                 const SizedBox(height: 8),
 
-                // Big Headline Serif
-                Text(
+                // Big Headline Serif: blur -> fokus (hero moment)
+                Reveal(index: 2, blur: true, distance: 36, child: Text(
                   context.loc.text('legends_never_fade'),
                   style: const TextStyle(
                     fontFamily: AppTheme.serifFont,
@@ -428,12 +446,12 @@ class _HomeScreenState extends State<HomeScreen> {
                     color: Colors.white,
                     height: 1.05,
                   ),
-                ),
+                )),
 
                 const SizedBox(height: 14),
 
                 // Description
-                Text(
+                Reveal(index: 4, child: Text(
                   context.loc.text('legends_subtitle'),
                   style: const TextStyle(
                     fontFamily: AppTheme.serifFont,
@@ -441,12 +459,12 @@ class _HomeScreenState extends State<HomeScreen> {
                     height: 1.5,
                     color: Colors.white70,
                   ),
-                ),
+                )),
 
                 const SizedBox(height: 24),
 
                 // CTA Button
-                ElevatedButton(
+                Reveal(index: 5, child: Pressable(scale: 0.95, child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppTheme.burgundy,
                     foregroundColor: Colors.white,
@@ -488,7 +506,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       const Icon(Icons.arrow_forward, size: 16),
                     ],
                   ),
-                ),
+                ))),
               ],
             ),
           ),
@@ -513,7 +531,7 @@ class _HomeScreenState extends State<HomeScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // Large Drop Cap "C"
-              Text(
+              RevealItem(index: 0, child: Text(
                 'C',
                 style: TextStyle(
                   fontFamily: AppTheme.serifFont,
@@ -522,7 +540,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   height: 0.8,
                   color: AppTheme.gold.withAlpha(200),
                 ),
-              ),
+              )),
               const SizedBox(width: 16),
               Expanded(
                 child: Column(
@@ -557,11 +575,11 @@ class _HomeScreenState extends State<HomeScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
-              _buildStatItem('${CarCatalog.totalCars}', context.loc.text('stats_automobiles'), isDark),
+              RevealItem(index: 2, child: _buildStatItem(CarCatalog.totalCars, 0, context.loc.text('stats_automobiles'), isDark)),
               Container(width: 1, height: 32, color: borderColor),
-              _buildStatItem('${CarCatalog.totalCountries}', context.loc.text('stats_countries'), isDark),
+              RevealItem(index: 3, child: _buildStatItem(CarCatalog.totalCountries, 0, context.loc.text('stats_countries'), isDark)),
               Container(width: 1, height: 32, color: borderColor),
-              _buildStatItem('${CarCatalog.earliestYear}', context.loc.text('stats_earliest'), isDark),
+              RevealItem(index: 4, child: _buildStatItem(CarCatalog.earliestYear, CarCatalog.earliestYear + 40, context.loc.text('stats_earliest'), isDark)),
             ],
           ),
         ],
@@ -569,11 +587,12 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildStatItem(String count, String label, bool isDark) {
+  Widget _buildStatItem(int count, int from, String label, bool isDark) {
     return Column(
       children: [
-        Text(
-          count,
+        CountUp(
+          value: count,
+          from: from,
           style: TextStyle(
             fontFamily: AppTheme.serifFont,
             fontSize: 24,
@@ -630,7 +649,7 @@ class _HomeScreenState extends State<HomeScreen> {
           const SizedBox(height: 16),
 
           // Feature Card
-          GestureDetector(
+          RevealItem(index: 2, child: Pressable(child: GestureDetector(
             onTap: () {
               Navigator.of(context).push(
                 AppPageRoute(
@@ -653,10 +672,13 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  CarImageView(
-                    imagePath: tourerCar.mainImagePath,
-                    fit: BoxFit.cover,
-                    semanticLabel: tourerCar.name,
+                  Parallax(
+                    factor: 0.14,
+                    child: CarImageView(
+                      imagePath: tourerCar.mainImagePath,
+                      fit: BoxFit.cover,
+                      semanticLabel: tourerCar.name,
+                    ),
                   ),
                   Container(
                     decoration: const BoxDecoration(
@@ -720,43 +742,34 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               ),
             ),
-          ),
+          ))),
 
           const SizedBox(height: 16),
 
           // Editorial List Categories
           _buildCategoryListItem(
+            3,
             '01',
             context.loc.text('cat_american_desc'),
             context.loc.text('cat_american_icons'),
             isDark,
-            () {
-              setState(() {
-                _selectedBrandFilter = 'Ford';
-              });
-            },
+            () => _setBrand('Ford'),
           ),
           _buildCategoryListItem(
+            4,
             '02',
             context.loc.text('cat_italian_desc'),
             context.loc.text('cat_italian_sculpture'),
             isDark,
-            () {
-              setState(() {
-                _selectedBrandFilter = 'Alfa Romeo';
-              });
-            },
+            () => _setBrand('Alfa Romeo'),
           ),
           _buildCategoryListItem(
+            5,
             '03',
             context.loc.text('cat_german_desc'),
             context.loc.text('cat_german_engineering'),
             isDark,
-            () {
-              setState(() {
-                _selectedBrandFilter = 'Mercedes-Benz';
-              });
-            },
+            () => _setBrand('Mercedes-Benz'),
           ),
         ],
       ),
@@ -764,6 +777,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildCategoryListItem(
+    int revealIndex,
     String number,
     String tag,
     String title,
@@ -772,7 +786,7 @@ class _HomeScreenState extends State<HomeScreen> {
   ) {
     final borderColor = isDark ? const Color(0x25C4A46A) : const Color(0x18542D32);
 
-    return Pressable(
+    return RevealItem(index: revealIndex, child: Pressable(
       scale: 0.97,
       child: InkWell(
       onTap: onTap,
@@ -828,6 +842,6 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ),
     ),
-    );
+    ));
   }
 }

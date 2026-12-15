@@ -7,6 +7,7 @@ import '../../services/local_storage_service.dart';
 import '../../app/localization.dart';
 import '../../app/theme.dart';
 import '../../shared/widgets/car_card.dart';
+import '../../shared/widgets/motion.dart';
 import '../../shared/widgets/dot_grid_background.dart';
 import '../../shared/widgets/empty_state_view.dart';
 import '../../shared/transitions/page_transitions.dart';
@@ -33,6 +34,9 @@ class _SearchScreenState extends State<SearchScreen> {
   late TextEditingController _searchController;
   SearchFilterState _filterState = const SearchFilterState();
   late List<Car> _filteredCars;
+  // Naik setiap filter/region/sort berubah: kartu dibangun ulang sehingga
+  // animasi masuk bertahapnya diputar lagi (tidak saat mengetik).
+  int _revealGen = 0;
 
   @override
   void initState() {
@@ -47,15 +51,16 @@ class _SearchScreenState extends State<SearchScreen> {
     super.dispose();
   }
 
-  void _setFilterState(SearchFilterState newState) {
+  void _setFilterState(SearchFilterState newState, {bool replay = true}) {
     setState(() {
+      if (replay) _revealGen++;
       _filterState = newState;
       _filteredCars = newState.apply(CarCatalog.cars);
     });
   }
 
   void _onSearchChanged(String val) {
-    _setFilterState(_filterState.copyWith(query: val));
+    _setFilterState(_filterState.copyWith(query: val), replay: false);
   }
 
   void _openFilterBottomSheet() {
@@ -108,14 +113,17 @@ class _SearchScreenState extends State<SearchScreen> {
                       minWidth: 16,
                       minHeight: 16,
                     ),
-                    child: Text(
+                    child: PopSwitcher(
+                      child: Text(
                       '${_filterState.activeFiltersCount}',
+                      key: ValueKey(_filterState.activeFiltersCount),
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: isDark ? AppTheme.obsidian : Colors.white,
                         fontSize: 10,
                         fontWeight: FontWeight.bold,
                       ),
+                    ),
                     ),
                   ),
                 ),
@@ -134,14 +142,15 @@ class _SearchScreenState extends State<SearchScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    Reveal(child: Text(
                       context.loc.text('the_complete_archive').toUpperCase(),
                       style: AppTheme.eyebrow(
                         color: isDark ? AppTheme.gold : AppTheme.burgundy,
                       ),
                     ),
+                    ),
                     const SizedBox(height: 6),
-                    Text(
+                    Reveal(index: 1, blur: true, child: Text(
                       context.loc.text('automobile_catalog'),
                       style: TextStyle(
                         fontFamily: AppTheme.serifFont,
@@ -151,8 +160,9 @@ class _SearchScreenState extends State<SearchScreen> {
                         color: isDark ? AppTheme.cream : AppTheme.obsidian,
                       ),
                     ),
+                    ),
                     const SizedBox(height: 8),
-                    Text(
+                    Reveal(index: 2, child: Text(
                       context.loc.text('catalog_subtitle'),
                       style: TextStyle(
                         fontFamily: AppTheme.serifFont,
@@ -160,7 +170,7 @@ class _SearchScreenState extends State<SearchScreen> {
                         height: 1.4,
                         color: AppTheme.taupe,
                       ),
-                    ),
+                    )),
                   ],
                 ),
               ),
@@ -168,7 +178,7 @@ class _SearchScreenState extends State<SearchScreen> {
 
             // Search Bar & Filter Action Row
             SliverToBoxAdapter(
-              child: Padding(
+              child: Reveal(index: 3, child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Row(
                   children: [
@@ -218,12 +228,12 @@ class _SearchScreenState extends State<SearchScreen> {
                     ),
                   ],
                 ),
-              ),
+              )),
             ),
 
             // Region Selector Row (All marques, European, Japanese, American)
             SliverToBoxAdapter(
-              child: Padding(
+              child: Reveal(index: 4, child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
                 child: SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
@@ -260,7 +270,7 @@ class _SearchScreenState extends State<SearchScreen> {
                     ],
                   ),
                 ),
-              ),
+              )),
             ),
 
             // Result Count & Sorting Bar
@@ -271,7 +281,7 @@ class _SearchScreenState extends State<SearchScreen> {
             // Active Filters Chips (if any)
             if (_filterState.hasActiveFilters)
               SliverToBoxAdapter(
-                child: Padding(
+                child: Reveal(distance: 10, child: Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 16,
                     vertical: 4,
@@ -335,7 +345,7 @@ class _SearchScreenState extends State<SearchScreen> {
                       ],
                     ),
                   ),
-                ),
+                )),
               ),
 
             // Vehicle Cards List or Empty State
@@ -365,6 +375,8 @@ class _SearchScreenState extends State<SearchScreen> {
                         widget.compareService,
                       ]),
                       builder: (context, _) => CarCard(
+                        key: ValueKey('$_revealGen-${car.id}'),
+                        revealIndex: index < 4 ? index : 0,
                         car: car,
                         storageService: widget.storageService,
                         compareService: widget.compareService,
@@ -398,11 +410,15 @@ class _SearchScreenState extends State<SearchScreen> {
     bool isSelected,
     bool isDark,
   ) {
-    return GestureDetector(
+    return Pressable(
+      scale: 0.94,
+      child: GestureDetector(
       onTap: () {
         _setFilterState(_filterState.copyWith(selectedRegion: value));
       },
-      child: Container(
+      child: AnimatedContainer(
+        duration: Motion.standard,
+        curve: Motion.ease,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         decoration: BoxDecoration(
           color: isSelected
@@ -416,8 +432,9 @@ class _SearchScreenState extends State<SearchScreen> {
             width: 1,
           ),
         ),
-        child: Text(
-          label,
+        child: AnimatedDefaultTextStyle(
+          duration: Motion.standard,
+          curve: Motion.ease,
           style: TextStyle(
             fontSize: 11,
             fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
@@ -426,7 +443,9 @@ class _SearchScreenState extends State<SearchScreen> {
                 ? (isDark ? AppTheme.obsidian : Colors.white)
                 : AppTheme.taupe,
           ),
+          child: Text(label),
         ),
+      ),
       ),
     );
   }
@@ -452,8 +471,8 @@ class _SearchScreenState extends State<SearchScreen> {
         children: [
           Row(
             children: [
-              Text(
-                '$resultCount',
+              RollingNumber(
+                value: resultCount,
                 style: TextStyle(
                   fontFamily: AppTheme.serifFont,
                   fontSize: 16,

@@ -26,7 +26,8 @@ class EmptyStateView extends StatelessWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    return Reveal(
+    return Center(
+      child: Reveal(
       child: Center(
       child: Container(
         constraints: const BoxConstraints(maxWidth: 520),
@@ -48,8 +49,14 @@ class EmptyStateView extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            // Gold ring emblem
-            Container(
+            // Gold ring emblem + halo ambient yang "bernapas"
+            BreathingHalo(
+              color: AppTheme.gold,
+              size: 72,
+              child: Reveal(
+              index: 1,
+              distance: 0,
+              child: Container(
               width: 72,
               height: 72,
               decoration: BoxDecoration(
@@ -65,6 +72,8 @@ class EmptyStateView extends StatelessWidget {
                 color: isDark ? AppTheme.gold : AppTheme.burgundy,
               ),
             ),
+            ),
+            ),
             const SizedBox(height: 24),
 
             if (eyebrow != null) ...[
@@ -77,7 +86,7 @@ class EmptyStateView extends StatelessWidget {
               const SizedBox(height: 8),
             ],
 
-            Text(
+            Reveal(index: 2, blur: true, child: Text(
               title,
               textAlign: TextAlign.center,
               style: TextStyle(
@@ -87,10 +96,10 @@ class EmptyStateView extends StatelessWidget {
                 color: isDark ? AppTheme.cream : AppTheme.obsidian,
                 height: 1.2,
               ),
-            ),
+            )),
             const SizedBox(height: 12),
 
-            Text(
+            Reveal(index: 3, child: Text(
               description,
               textAlign: TextAlign.center,
               style: TextStyle(
@@ -99,11 +108,11 @@ class EmptyStateView extends StatelessWidget {
                 height: 1.6,
                 color: AppTheme.taupe,
               ),
-            ),
+            )),
 
             if (actionLabel != null && onAction != null) ...[
               const SizedBox(height: 28),
-              ElevatedButton(
+              Reveal(index: 4, child: Pressable(scale: 0.95, child: ElevatedButton(
                 onPressed: onAction,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: isDark ? AppTheme.gold : AppTheme.burgundy,
@@ -131,11 +140,12 @@ class EmptyStateView extends StatelessWidget {
                     const Icon(Icons.arrow_forward, size: 16),
                   ],
                 ),
-              ),
+              ))),
             ],
           ],
         ),
       ),
+    ),
     ),
     );
   }
