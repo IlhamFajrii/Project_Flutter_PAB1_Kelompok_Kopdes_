@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../shared/widgets/motion.dart';
 
 import '../../models/car.dart';
@@ -77,34 +78,40 @@ class _GalleryScreenState extends State<GalleryScreen> {
                       if (Motion.enabled(context) &&
                           _pageController.hasClients &&
                           _pageController.position.haveDimensions) {
-                        delta = ((_pageController.page ?? 0) - index)
-                            .clamp(-1.0, 1.0);
+                        delta = ((_pageController.page ?? 0) - index).clamp(
+                          -1.0,
+                          1.0,
+                        );
                       }
                       final w = MediaQuery.sizeOf(context).width;
-                      return Opacity(
-                        opacity: 1 - 0.5 * delta.abs(),
-                        child: Transform.translate(
-                          offset: Offset(delta * w * 0.35, 0),
-                          child: Transform.scale(
-                            scale: 1 - 0.1 * delta.abs(),
-                            child: child,
+                      // Clip ke batas halaman agar foto parallax tidak
+                      // menimpa halaman tetangga (efek "gambar tertinggal").
+                      return ClipRect(
+                        child: Opacity(
+                          opacity: 1 - 0.5 * delta.abs(),
+                          child: Transform.translate(
+                            offset: Offset(delta * w * 0.35, 0),
+                            child: Transform.scale(
+                              scale: 1 - 0.1 * delta.abs(),
+                              child: child,
+                            ),
                           ),
                         ),
                       );
                     },
                     child: Center(
-                    child: InteractiveViewer(
-                      minScale: 1.0,
-                      maxScale: 3.5,
-                      child: CarImageView(
-                        imagePath: imgPath,
-                        fit: BoxFit.contain,
-                        width: double.infinity,
-                        cacheWidth: 1920,
-                        semanticLabel: '${widget.car.name} foto ${index + 1}',
+                      child: InteractiveViewer(
+                        minScale: 1.0,
+                        maxScale: 3.5,
+                        child: CarImageView(
+                          imagePath: imgPath,
+                          fit: BoxFit.contain,
+                          width: double.infinity,
+                          cacheWidth: 1920,
+                          semanticLabel: '${widget.car.name} foto ${index + 1}',
+                        ),
                       ),
                     ),
-                  ),
                   );
                 },
               ),
@@ -112,13 +119,13 @@ class _GalleryScreenState extends State<GalleryScreen> {
 
             // Top Bar Overlay (hidden in full-screen)
             Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                child: _OverlaySwitch(
-                  visible: !_isFullscreen,
-                  fromTop: true,
-                  child: Container(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: _OverlaySwitch(
+                visible: !_isFullscreen,
+                fromTop: true,
+                child: Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 20,
                     vertical: 12,
@@ -192,18 +199,19 @@ class _GalleryScreenState extends State<GalleryScreen> {
                       ),
                     ],
                   ),
-                )),
+                ),
               ),
+            ),
 
             // Bottom Caption & Thumbnail Bar
             Positioned(
-                bottom: 0,
-                left: 0,
-                right: 0,
-                child: _OverlaySwitch(
-                  visible: !_isFullscreen,
-                  fromTop: false,
-                  child: Container(
+              bottom: 0,
+              left: 0,
+              right: 0,
+              child: _OverlaySwitch(
+                visible: !_isFullscreen,
+                fromTop: false,
+                child: Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 20,
                     vertical: 16,
@@ -323,8 +331,9 @@ class _GalleryScreenState extends State<GalleryScreen> {
                         ),
                     ],
                   ),
-                )),
+                ),
               ),
+            ),
           ],
         ),
       ),
